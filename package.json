@@ -1,0 +1,14 @@
+{
+  "name": "launchgood-live-tracker",
+  "version": "1.0.0",
+  "description": "Live GivingTuesday leaderboard tracker for a LaunchGood campaign.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
