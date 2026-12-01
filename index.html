@@ -8,7 +8,7 @@
     <title>Live Tracker · Al-Ummah Mosque Frankfurt</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕌</text></svg>" />
     <link rel="preconnect" href="https://api.launchgood.com" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=3" />
+    <link rel="stylesheet" href="./styles.css?v=4" />
   </head>
   <body>
     <header class="top">
@@ -23,7 +23,19 @@
       </div>
     </header>
 
-    <main class="page">
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" data-tab="live" aria-selected="true" type="button">📡 Live</button>
+      <button class="tab" role="tab" data-tab="strategy" aria-selected="false" type="button">🧠 Strategy</button>
+      <button class="tab" role="tab" data-tab="log" aria-selected="false" type="button">🔒 Log</button>
+      <span class="tabs__spacer"></span>
+      <button class="soundbtn" id="sound" type="button" aria-pressed="true">🔔 Sound on</button>
+      <button class="soundbtn soundbtn--mini" id="test-up" type="button" title="Play the 'moved up' sound">▲ test</button>
+      <button class="soundbtn soundbtn--mini" id="test-down" type="button" title="Play the 'dropped' sound">▼ test</button>
+    </nav>
+
+    <div class="toast" id="toast" role="status" aria-live="assertive" hidden></div>
+
+    <main class="page" id="tab-live">
       <section class="clock" aria-labelledby="clock-title">
         <p class="clock__label" id="clock-title">Time left</p>
         <p class="clock__time" id="countdown">--:--:--</p>
@@ -46,6 +58,12 @@
       <p class="note" id="note"></p>
     </main>
 
-    <script type="module" src="./src/app.js?v=3"></script>
+    <main class="page" id="tab-strategy" hidden><div id="strategy-root"></div></main>
+
+    <main class="page" id="tab-log" hidden><div id="log-root"></div></main>
+
+    <footer class="privacy">This site records approximate visitor location (city / country), device and browser type — never IP addresses — for campaign statistics.</footer>
+
+    <script type="module" src="./src/app.js?v=4"></script>
   </body>
 </html>

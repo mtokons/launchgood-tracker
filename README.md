@@ -6,9 +6,12 @@ It works on desktop and mobile.
 
 ## What it shows
 
-One focused screen:
+Three tabs: **📡 Live**, **🧠 Strategy**, **🔒 Log** (links: `#live`, `#strategy`, `#log`).
+
+### 📡 Live
 
 - **Main goal: #1 in Most supporters** (change with `?focus=mosque` or `?focus=raised`). A big panel shows how many more supporters you need to reach #1, or your lead if you're already #1. Below it, a **climb tree** runs from #1 down to you, with the supporters needed at each step, followed by the two campaigns chasing you and how far behind they are.
+- **Amount raised** next to every supporter count, written like LaunchGood's leaderboard (`$13,929.20 USD`), so you can compare with the site.
 - **Time left**: a big countdown and a time-used bar. It turns red in the last hour.
 - **What to do now**: the best move (the most extra prize money for the least effort), plus a warning when a prize position is at risk.
 - **One card per category** (Mosque contest, Most raised, Most supporters), each with:
@@ -16,6 +19,39 @@ One focused screen:
   - **your rank, total and current prize**
   - ▼ your **closest competitor behind**, your lead, and how much prize money is at stake
 - The best chance is highlighted in green and the next chance in orange. A card flashes when its numbers change.
+- **Sound alerts**: a rising, happy melody when your rank improves in any category, and a low falling warning when it drops, plus a banner and a title flash. A change must show up in two consecutive updates before it counts, so one-off data glitches never trigger a false alarm. Use **🔔 Sound** to mute, and **▲ test / ▼ test** to preview. Browsers only allow sound after your first click or tap on the page.
+
+### 🧠 Strategy
+
+A Monte-Carlo model simulates 4,000 possible finishes for you and the top 8 rivals (each campaign's pace is uncertain, and all share a common time-of-day factor), then shows:
+
+- **Win vs loss probability** (ring and bar), top-3 chance, expected prize.
+- **Where you will probably finish**: probability of each final rank with its prize.
+- **Projected supporters** until the end: median and 80% range for you and the closest rival.
+- **Effort → win probability** curve: how much each extra supporter helps, with "+N for 80%" and quick what-ifs (+10, +25, +50, +100).
+- **Who can beat you**: each rival's chance to finish ahead, their pace and likely final count.
+- **Pace needed** (supporters/hour) versus yours and the rival's, and a countdown to LaunchGood's next Power Hour.
+- **Lead over the best rival** for the last 6 hours (history is kept on this device).
+- A **game plan** with the numbers filled in.
+
+Pace estimates are blended from the average since the contest started and the live speed measured while the page is open, so they sharpen after about 30 minutes. Percentages are guidance, not guarantees; see "How these numbers are calculated" on the tab.
+
+### 🔒 Log (password protected)
+
+Shows who visits the tracker: time, approximate location (city / region / country), device, browser, where they came from, and whether they are returning, with top countries and places and a CSV export. Sign in as the user in `src/logconfig.js`. Only a salted PBKDF2 hash of the password is stored in the code, never the password.
+
+**Privacy:** the log stores approximate location, device and browser only, never IP addresses. The location comes from a lookup service (`geoLookupUrl` in `src/logconfig.js`); set it to `''` to use the browser's time zone instead and contact no third party. A notice is shown in the page footer.
+
+**Important – where the log is stored.** A static GitHub Pages site has no database. Until you connect one, each visit is saved **only in the visitor's own browser**, so the Log tab shows just visits made from the device you are using. To collect every visitor in one place:
+
+1. Create a **new, dedicated** Firebase project (free Spark plan) and enable **Firestore** and **Authentication → Email/Password**.
+2. In Authentication, add the owner user, for example `mtokons@your-domain.example`, with a strong password of your own choice, and verify the email.
+3. Put `visitlog.firestore.rules` into the project (replace `OWNER_EMAIL`) and publish the rules. Only deploy these rules to a project that doesn't host another app.
+4. In `src/logconfig.js` set `firebase: { apiKey: '…', projectId: '…', emailDomain: 'your-domain.example' }`, then commit and push.
+
+With that in place anyone can add a visit, only the owner account can read the log, and the login is checked by Firebase on the server instead of in the browser. Without step 4 the password prompt is only a convenience lock, because the data is local to each browser anyway.
+
+**Password tip:** the password is guessable from the username. Choose a longer, unrelated one and replace `salt` and `hash` in `src/logconfig.js` (or use the Firebase login above).
 
 ## Run it
 

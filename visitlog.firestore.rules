@@ -1,0 +1,38 @@
+rules_version = '2';
+
+// Rules for the visitor log ONLY. Deploy them to a NEW, dedicated Firebase
+// project for this tracker. Deploying this file to a project that already
+// hosts another app would replace that app's rules.
+//
+// Replace OWNER_EMAIL with the Firebase Authentication user you create for
+// the log, e.g. mtokons@your-domain.example (the tracker signs in as
+// "<user>@<emailDomain>" using the values in src/logconfig.js).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /siteVisits/{visitId} {
+      // Anyone may add a visit, but only with these fields and sizes.
+      allow create: if request.resource.data.keys().hasOnly([
+          'ts', 'country', 'countryCode', 'region', 'city', 'tz',
+          'lang', 'device', 'browser', 'referrer', 'returning', 'source'
+        ])
+        && request.resource.data.ts == request.time
+        && request.resource.data.returning is bool
+        && request.resource.data.country.size() <= 100
+        && request.resource.data.countryCode.size() <= 100
+        && request.resource.data.region.size() <= 100
+        && request.resource.data.city.size() <= 100
+        && request.resource.data.tz.size() <= 100
+        && request.resource.data.lang.size() <= 100
+        && request.resource.data.device.size() <= 100
+        && request.resource.data.browser.size() <= 100
+        && request.resource.data.referrer.size() <= 100
+        && request.resource.data.source.size() <= 100;
+
+      // Only the owner can read the log. Nobody can edit or delete entries.
+      allow read: if request.auth != null
+        && request.auth.token.email == 'OWNER_EMAIL'
+        && request.auth.token.email_verified == true;
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,8 +1,23 @@
 import { CONFIG } from './config.js'
 import { startPolling } from './livefeed.js'
 import { analyzePosition, opportunity, prizeLadder, rankEntries } from './standings.js'
+import { History } from './history.js'
+import { createRankWatcher } from './rankwatch.js'
+import { renderStrategy } from './strategy.js'
+import { isSoundOn, playDown, playUp, setSound, showToast, unlockOnFirstGesture } from './sound.js'
+import { recordVisit, renderLog } from './visitlog.js'
 
 const $ = (id) => document.getElementById(id)
+
+// Power-hour starts from LaunchGood's GivingTuesday page (7 PM GMT and 12 AM GMT).
+const POWER_HOURS = [
+  { label: 'Power Hour 1', startIso: '2026-12-01T19:00:00Z' },
+  { label: 'Power Hour 2', startIso: '2026-12-02T00:00:00Z' },
+]
+
+const history = new History()
+const rankWatcher = createRankWatcher()
+let activeTab = 'live'
 
 const state = {
   competitions: new Map(), // competitionId -> { ladder, startAt, endAt }
@@ -23,6 +38,10 @@ const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
 const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 const nameOf = (id) => CONFIG.knownNames[id] ?? `Campaign #${id}`
+// Same style as LaunchGood's leaderboard, e.g. "$13,002.09 USD"
+const raisedText = (total) => `${usd.format(total)} USD`
+const withAmount = (entry, metric) =>
+  metric === 'count' ? `${fmtValue(entry.value, metric)} · ${raisedText(entry.total)}` : fmtValue(entry.value, metric)
 
 /* ---------------- data ---------------- */
 
@@ -37,7 +56,7 @@ async function loadCompetition(id) {
       startAt: new Date(c.startAt),
       endAt: new Date(c.endAt),
     })
-    render()
+    renderActiveTab()
     tick()
   } catch (err) {
     console.warn(`Competition ${id} details unavailable, will retry`, err)
@@ -45,12 +64,66 @@ async function loadCompetition(id) {
 }
 
 function onSnapshot(competitionId, payload) {
-  state.lastUpdate = Date.now()
+  const now = Date.now()
+  state.lastUpdate = now
   loadCompetition(competitionId)
   for (const cat of CONFIG.categories.filter((c) => c.competitionId === competitionId)) {
-    state.ranked.set(cat.key, rankEntries(payload?.stats ?? [], cat.metric))
+    const ranked = rankEntries(payload?.stats ?? [], cat.metric)
+    state.ranked.set(cat.key, ranked)
+    if (cat.metric === 'count') history.add(now, ranked.map((e) => ({ id: e.id, count: e.count })), CONFIG.campaignId)
+    watchRank(cat, ranked)
   }
-  render()
+  renderActiveTab()
+}
+
+/* ---------------- rank-change alerts ---------------- */
+
+function watchRank(cat, ranked) {
+  const change = rankWatcher(cat.key, ranked.findIndex((e) => e.id === CONFIG.campaignId) + 1)
+  if (!change) return
+  const { from, to: rank, up } = change
+  const ladder = state.competitions.get(cat.competitionId)?.ladder ?? []
+  const prizeAt = (r) => ladder.find((p) => p.place === r)?.prize ?? 0
+  const delta = prizeAt(rank) - prizeAt(from)
+  const money = delta ? ` (${delta > 0 ? '+' : '−'}${usd0.format(Math.abs(delta))} prize)` : ''
+  showToast($('toast'), {
+    kind: up ? 'up' : 'down',
+    text: `${up ? '▲ Moved up' : '▼ Dropped'} in ${cat.label}: #${from} → #${rank}${money}`,
+  })
+  ;(up ? playUp : playDown)()
+}
+
+/* ---------------- tabs ---------------- */
+
+function renderActiveTab() {
+  if (activeTab === 'live') render()
+  else if (activeTab === 'strategy') renderStrategyTab()
+}
+
+function renderStrategyTab() {
+  const cat = CONFIG.categories.find((c) => c.metric === 'count')
+  const ranked = state.ranked.get(cat.key)
+  const me = ranked?.find((e) => e.id === CONFIG.campaignId)
+  renderStrategy($('strategy-root'), {
+    ranked,
+    meId: CONFIG.campaignId,
+    history,
+    competition: state.competitions.get(cat.competitionId),
+    nameOf: (id) => (id === CONFIG.campaignId ? 'Your campaign' : nameOf(id)),
+    avgGift: me && me.count ? me.total / me.count : 0,
+    powerHours: POWER_HOURS,
+  })
+}
+
+function showTab(name) {
+  activeTab = ['live', 'strategy', 'log'].includes(name) ? name : 'live'
+  for (const t of ['live', 'strategy', 'log']) {
+    $(`tab-${t}`).hidden = t !== activeTab
+    const btn = document.querySelector(`[data-tab="${t}"]`)
+    btn.setAttribute('aria-selected', String(t === activeTab))
+  }
+  if (activeTab === 'log') renderLog($('log-root'))
+  else renderActiveTab()
 }
 
 function positionFor(cat) {
@@ -124,6 +197,7 @@ function focusPanel(item) {
 
   return `<div class="focus__card">${title}
     <div class="focus__top">${summary}<div class="focus__stats">${stats}</div></div>
+    ${metric === 'count' ? `<p class="focus__amount">💵 Amount raised (compare with LaunchGood): <b>${raisedText(pos.me.total)}</b></p>` : ''}
     <h2 class="climb__title">${pos.rank === 1 ? 'Defend #1 – who is chasing you' : 'Climb to #1'}</h2>
     ${climbTree(item, ranked)}
   </div>`
@@ -155,7 +229,7 @@ function climbTree(item, ranked) {
       <span class="node__rank">${e.rank === 1 ? '🏆' : ''}#${e.rank}</span>
       <span class="node__body">
         <span class="node__name">${isYou ? '⭐ ' + escapeHtml(CONFIG.knownNames[e.id] ?? 'Your campaign') : escapeHtml(nameOf(e.id))}</span>
-        <span class="node__meta">${fmtValue(e.value, metric)} ${unit(metric)}${prize ? ` · ${usd0.format(prize)}` : ''}</span>
+        <span class="node__meta">${fmtValue(e.value, metric)} ${unit(metric)}${metric === 'count' ? ` · <b class="amt">${raisedText(e.total)}</b>` : ''}${prize ? ` · 🏆 ${usd0.format(prize)}` : ''}</span>
       </span>
       ${tag}
     </li>`
@@ -204,7 +278,7 @@ function raceCard(item, role) {
   const ahead = pos.above
     ? `<div class="rival rival--ahead">
         <span class="rival__who">▲ #${pos.above.rank} ${escapeHtml(nameOf(pos.above.id))}</span>
-        <span class="rival__val">${fmtValue(pos.above.value, cat.metric)}</span>
+        <span class="rival__val">${withAmount(pos.above, cat.metric)}</span>
         <span class="rival__gap">Need <b>${needText(pos.gapToNext, cat.metric)}</b> to pass${
           opp.kind === 'climb' && opp.targetPlace === pos.above.rank ? ` · <b>+${usd0.format(opp.gain)}</b>` : ''
         }</span>
@@ -214,7 +288,7 @@ function raceCard(item, role) {
   const behind = pos.below
     ? `<div class="rival rival--behind${item.atRisk ? ' rival--danger' : ''}">
         <span class="rival__who">▼ #${pos.below.rank} ${escapeHtml(nameOf(pos.below.id))}</span>
-        <span class="rival__val">${fmtValue(pos.below.value, cat.metric)}</span>
+        <span class="rival__val">${withAmount(pos.below, cat.metric)}</span>
         <span class="rival__gap">${item.atRisk ? '⚠️ ' : ''}Your lead <b>${fmtValue(pos.leadOverBelow, cat.metric)}</b>${
           item.atStake > 0 ? ` · ${usd0.format(item.atStake)} at stake` : ''
         }</span>
@@ -235,7 +309,7 @@ function raceCard(item, role) {
     ${ahead}
     <div class="me">
       <span class="me__rank">#${pos.rank}</span>
-      <span class="me__info"><b>${fmtValue(pos.value, cat.metric)}</b> ${unit(cat.metric)}<br /><span class="me__prize">${prize}</span></span>
+      <span class="me__info"><b>${fmtValue(pos.value, cat.metric)}</b> ${unit(cat.metric)}${cat.metric === 'count' ? ` · ${raisedText(pos.me.total)}` : ''}<br /><span class="me__prize">${prize}</span></span>
     </div>
     <div class="gap" aria-label="${pct.toFixed(0)}% of the way from the rank below to the rank above">
       <div class="gap__fill" style="width:${pct}%"></div>
@@ -315,6 +389,31 @@ function init() {
     onData: onSnapshot,
     onStatus: setStatus,
   })
+
+  // Tabs (#live, #strategy, #log) and sound alerts
+  $('tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-tab]')
+    if (btn) location.hash = btn.dataset.tab
+  })
+  window.addEventListener('hashchange', () => showTab(location.hash.slice(1)))
+
+  const soundBtn = $('sound')
+  const paintSound = () => {
+    soundBtn.textContent = isSoundOn() ? '🔔 Sound on' : '🔕 Sound off'
+    soundBtn.setAttribute('aria-pressed', String(isSoundOn()))
+  }
+  soundBtn.addEventListener('click', () => {
+    setSound(!isSoundOn())
+    paintSound()
+    if (isSoundOn()) playUp()
+  })
+  $('test-up').addEventListener('click', playUp)
+  $('test-down').addEventListener('click', playDown)
+  paintSound()
+  unlockOnFirstGesture()
+
+  showTab(location.hash.slice(1))
+  recordVisit()
 
   tick()
   setInterval(tick, 1000)
