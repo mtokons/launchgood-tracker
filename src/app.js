@@ -304,6 +304,7 @@ function init() {
   const name = $('campaign-name')
   name.textContent = CONFIG.campaignName
   name.href = CONFIG.campaignUrl
+  for (const id of ['donate-top', 'donate-main']) $(id).href = `${CONFIG.campaignUrl}?src=livetracker`
 
   const ids = [...new Set(CONFIG.categories.map((c) => c.competitionId))]
   ids.forEach(loadCompetition)

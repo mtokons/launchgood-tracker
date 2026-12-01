@@ -14,9 +14,12 @@
     <header class="top">
       <div class="top__inner">
         <a id="campaign-name" class="top__name" target="_blank" rel="noopener"></a>
-        <span id="status" class="status status--connecting" role="status">
-          <span class="status__dot" aria-hidden="true"></span><span class="status__text">Connecting</span>
-        </span>
+        <div class="top__actions">
+          <a class="btn-donate btn-donate--small" id="donate-top" target="_blank" rel="noopener">❤️ Donate</a>
+          <span id="status" class="status status--connecting" role="status">
+            <span class="status__dot" aria-hidden="true"></span><span class="status__text">Connecting</span>
+          </span>
+        </div>
       </div>
     </header>
 
@@ -29,6 +32,11 @@
       </section>
 
       <p class="action" id="action" aria-live="polite">Loading live positions…</p>
+
+      <a class="btn-donate btn-donate--big" id="donate-main" target="_blank" rel="noopener">
+        ❤️ Donate now – help us reach #1
+        <small>Every new supporter counts, even €1</small>
+      </a>
 
       <section class="focus" id="focus" aria-label="Main goal"></section>
 
