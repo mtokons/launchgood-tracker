@@ -50,6 +50,7 @@ export const CONFIG = {
   // leaderboard. Unknown campaigns are shown as "Campaign #ID".
   knownNames: {
     467477: 'Al-Ummah Mosque Frankfurt (you)',
+    467526: 'Al-Fazar Mosque in Dortmund',
     266124: '£4.3m to build Masjid Al Ummah',
     362644: 'Urgent Masjid Appeals',
     446887: 'Light of the Prophet Scholarship Fund',

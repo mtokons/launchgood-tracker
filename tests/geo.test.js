@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { analyzeDonors, compareCampaigns, countryFromLocation, countryPhase, mergeIntoStore, normalizeCollected, parseDonorCsv, phaseOf, storeDonations } from '../src/geo.js'
+import { analyzeDonors, compareCampaigns, countryFromLocation, countryPhase, homeSummary, mergeIntoStore, normalizeCollected, parseDonorCsv, phaseOf, storeDonations } from '../src/geo.js'
 
 test('parses donor rows by ISO code or country name and reports bad rows with line numbers', () => {
   const csv = [
@@ -101,7 +101,7 @@ test('bookmarklet payload is validated and kept per campaign without double-coun
   assert.equal(first.donations[1].code, null)
   assert.equal(first.donations[1].currency, 'EUR')
   assert.equal(normalizeCollected({ v: 1, c: 'x', d: [] }), null)
-  assert.equal(normalizeCollected({ v: 2, c: 1, d: [] }), null)
+  assert.equal(normalizeCollected({ v: 3, c: 1, d: [] }), null)
 
   let { store, added } = mergeIntoStore({ campaigns: {} }, first, 1)
   assert.equal(added, 2)
@@ -142,4 +142,39 @@ test('compares campaigns by currency share, best-rival gap and 24-hour traffic',
   assert.equal(gbp.mine, 0.5)
   assert.equal(gbp.bestRival, 0.75)
   assert.ok(Math.abs(gbp.gap + 0.25) < 1e-9)
+})
+
+test('home totals convert LaunchGood USD with the page rate and add manual and already-paid money', () => {
+  const now = Date.UTC(2026, 11, 2)
+  const store = {
+    campaigns: {
+      467526: { raisedUSD: 1844, rateEUR: 0.916676, raisedAt: now, manual: [{ amount: 500 }] },
+    },
+  }
+  const campaigns = [
+    { id: 467477, requirementEUR: 350_000, alreadyPaidEUR: 0, deadline: '2026-12-22', deadlineLabel: '22 Dec 2026' },
+    { id: 467526, requirementEUR: 300_000, alreadyPaidEUR: 90_000, deadline: '2027-03-31', deadlineLabel: 'March 2027' },
+  ]
+  const s = homeSummary({ store, campaigns, now })
+  const dort = s.rows[1]
+  assert.ok(Math.abs(dort.lgEUR - 1844 * 0.916676) < 1e-6)
+  assert.equal(dort.target, 390_000)
+  assert.equal(dort.manualEUR, 500)
+  assert.ok(Math.abs(dort.total - (1844 * 0.916676 + 500 + 90_000)) < 1e-6)
+  assert.equal(s.rows[0].needsCollect, true)
+  assert.equal(s.target, 740_000)
+  assert.ok(Math.abs(s.total - dort.total) < 1e-6)
+  assert.equal(s.rows[0].daysLeft, 20)
+})
+
+test('a v2 bookmark payload carries the raised amount and rate, and rejects bad values', () => {
+  const p = normalizeCollected({ v: 2, c: 467526, n: 'Dortmund', s: 40, r: 1844, x: 0.916676, d: [] })
+  assert.equal(p.raisedUSD, 1844)
+  assert.equal(p.rateEUR, 0.916676)
+  const bad = normalizeCollected({ v: 2, c: 467526, s: 1, r: -5, x: 'abc', d: [] })
+  assert.equal(bad.raisedUSD, null)
+  assert.equal(bad.rateEUR, null)
+  const merged = mergeIntoStore({ campaigns: { 1: { manual: [{ amount: 9 }] } } }, { campaign: 1, title: 't', count: 1, donations: [], raisedUSD: 5, rateEUR: 0.9 }, 7)
+  assert.equal(merged.store.campaigns[1].manual.length, 1)
+  assert.equal(merged.store.campaigns[1].raisedUSD, 5)
 })

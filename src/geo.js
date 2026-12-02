@@ -400,7 +400,7 @@ export function countryFromLocation(location) {
  */
 export function normalizeCollected(p) {
   const campaign = Number(p?.c)
-  if (!p || p.v !== 1 || !Number.isInteger(campaign) || campaign <= 0 || !Array.isArray(p.d)) return null
+  if (!p || (p.v !== 1 && p.v !== 2) || !Number.isInteger(campaign) || campaign <= 0 || !Array.isArray(p.d)) return null
   const donations = []
   for (const row of p.d.slice(0, MAX_COLLECT)) {
     if (!Array.isArray(row)) continue
@@ -419,10 +419,14 @@ export function normalizeCollected(p) {
     })
   }
   const count = Number(p.s)
+  const raised = Number(p.r)
+  const rate = Number(p.x)
   return {
     campaign,
     title: String(p.n ?? '').replace(/\s+/g, ' ').trim().slice(0, 120),
     count: Number.isInteger(count) && count >= 0 ? count : null,
+    raisedUSD: Number.isFinite(raised) && raised >= 0 && p.v === 2 ? raised : null,
+    rateEUR: Number.isFinite(rate) && rate > 0 && rate < 10 ? rate : null,
     donations,
   }
 }
@@ -434,7 +438,7 @@ export const csvKey = (d) => `csv:${d.ts}:${d.code ?? ''}:${d.currency ?? ''}:${
  * Adds donations to the per-campaign store (immutable). Existing donation keys
  * are skipped. store: { campaigns: { [id]: { title, count, updatedAt, donations: { [key]: row } } } }
  */
-export function mergeIntoStore(store, { campaign, title, count, donations }, now = Date.now()) {
+export function mergeIntoStore(store, { campaign, title, count, donations, raisedUSD = null, rateEUR = null }, now = Date.now()) {
   const campaigns = { ...(store?.campaigns ?? {}) }
   const byCampaign = new Map()
   for (const d of donations) {
@@ -457,13 +461,81 @@ export function mergeIntoStore(store, { campaign, title, count, donations }, now
     }
     const isSource = id === campaign
     campaigns[id] = {
+      ...prev,
       title: (isSource && title) || prev.title,
       count: (isSource && count != null ? count : prev.count) ?? null,
+      raisedUSD: isSource && raisedUSD != null ? raisedUSD : prev.raisedUSD ?? null,
+      rateEUR: isSource && rateEUR != null ? rateEUR : prev.rateEUR ?? null,
+      raisedAt: isSource && raisedUSD != null ? now : prev.raisedAt ?? null,
       updatedAt: now,
       donations: next,
     }
   }
   return { store: { campaigns }, added }
+}
+
+/** Sets a campaign's manual extras: money paid outside LaunchGood (EUR) and entries. */
+export function setCampaignField(store, id, patch) {
+  const campaigns = { ...(store?.campaigns ?? {}) }
+  const prev = campaigns[id] ?? { title: '', count: null, updatedAt: 0, donations: {} }
+  campaigns[id] = { ...prev, ...patch }
+  return { campaigns }
+}
+
+/** Adds a manual collection entry (bank transfer, cash, other platform). Returns a new store. */
+export function addManualEntry(store, id, entry) {
+  const prev = store?.campaigns?.[id]?.manual ?? []
+  return setCampaignField(store, id, { manual: [...prev, entry].slice(-500) })
+}
+
+/**
+ * Totals for the Home tab. Each campaign: LaunchGood raised (USD converted to
+ * EUR with the rate captured on the page), manual entries (EUR), and money
+ * already paid outside LaunchGood. Target = phase-one requirement + already paid.
+ */
+export function homeSummary({ store, campaigns, now = Date.now() }) {
+  const stored = store?.campaigns ?? {}
+  const latestRate = Object.values(stored)
+    .filter((c) => c.rateEUR)
+    .sort((a, b) => (b.raisedAt ?? 0) - (a.raisedAt ?? 0))[0]?.rateEUR ?? null
+  const rows = campaigns.map((cfg) => {
+    const c = stored[cfg.id] ?? {}
+    const rate = c.rateEUR ?? latestRate
+    const lgEUR = c.raisedUSD != null && rate ? c.raisedUSD * rate : 0
+    const manual = c.manual ?? []
+    const manualEUR = manual.reduce((s, m) => s + (Number(m.amount) || 0), 0)
+    const paidEUR = c.alreadyPaidEUR ?? cfg.alreadyPaidEUR ?? 0
+    const total = lgEUR + manualEUR + paidEUR
+    const target = cfg.requirementEUR + paidEUR
+    const msLeft = Date.parse(cfg.deadline) - now
+    return {
+      id: cfg.id,
+      short: cfg.short,
+      name: cfg.name,
+      deadlineLabel: cfg.deadlineLabel,
+      daysLeft: Math.max(0, Math.ceil(msLeft / 86_400_000)),
+      lgEUR,
+      manualEUR,
+      paidEUR,
+      total,
+      target,
+      remaining: Math.max(0, target - total),
+      progress: target > 0 ? Math.min(1, total / target) : 0,
+      raisedAt: c.raisedAt ?? null,
+      supporters: c.count ?? null,
+      manual,
+      needsCollect: c.raisedUSD == null,
+      rateKnown: rate != null,
+    }
+  })
+  const sum = (k) => rows.reduce((s, r) => s + r[k], 0)
+  return {
+    rows,
+    total: sum('total'),
+    target: sum('target'),
+    remaining: sum('remaining'),
+    progress: sum('target') > 0 ? Math.min(1, sum('total') / sum('target')) : 0,
+  }
 }
 
 /** Flat donation list for analyzeDonors. */

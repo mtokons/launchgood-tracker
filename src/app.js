@@ -1,10 +1,12 @@
 import { CONFIG } from './config.js'
+import { HOME_CAMPAIGNS } from './campaigns.js'
 import { startPolling } from './livefeed.js'
 import { analyzePosition, opportunity, prizeLadder, rankEntries } from './standings.js'
 import { History } from './history.js'
 import { createRankWatcher } from './rankwatch.js'
 import { renderStrategy } from './strategy.js'
 import { handleImportHash, initDonorImport, renderGeo } from './geo-panel.js'
+import { initHome, renderHome } from './home.js'
 import { isSoundOn, playDown, playUp, setSound, showToast, unlockOnFirstGesture } from './sound.js'
 import { recordVisit, renderLog } from './visitlog.js'
 
@@ -18,7 +20,7 @@ const POWER_HOURS = [
 
 const history = new History()
 const rankWatcher = createRankWatcher()
-let activeTab = 'live'
+let activeTab = 'home'
 
 const state = {
   competitions: new Map(), // competitionId -> { ladder, startAt, endAt }
@@ -97,7 +99,8 @@ function watchRank(cat, ranked) {
 /* ---------------- tabs ---------------- */
 
 function renderActiveTab() {
-  if (activeTab === 'live') render()
+  if (activeTab === 'home') renderHome($('home-root'))
+  else if (activeTab === 'live') render()
   else if (activeTab === 'strategy') renderStrategyTab()
 }
 
@@ -121,8 +124,8 @@ function renderStrategyTab() {
 }
 
 function showTab(name) {
-  activeTab = ['live', 'strategy', 'log'].includes(name) ? name : 'live'
-  for (const t of ['live', 'strategy', 'log']) {
+  activeTab = ['home', 'live', 'strategy', 'log'].includes(name) ? name : 'home'
+  for (const t of ['home', 'live', 'strategy', 'log']) {
     $(`tab-${t}`).hidden = t !== activeTab
     const btn = document.querySelector(`[data-tab="${t}"]`)
     btn.setAttribute('aria-selected', String(t === activeTab))
@@ -146,7 +149,36 @@ function positionFor(cat) {
 
 /* ---------------- rendering ---------------- */
 
+/* ---------------- tracked campaigns ---------------- */
+
+/**
+ * One card per campaign in HOME_CAMPAIGNS, with its rank on each leaderboard.
+ * A campaign not on a board yet says so. Adding a campaign to HOME_CAMPAIGNS
+ * adds it here.
+ */
+function trackedHtml() {
+  const cards = HOME_CAMPAIGNS.map((c) => {
+    const rows = CONFIG.categories
+      .map((cat) => {
+        const ranked = state.ranked.get(cat.key)
+        let value = '<span class="muted">loading…</span>'
+        if (ranked) {
+          const e = ranked.find((x) => x.id === c.id)
+          value = e ? `#${e.rank} · ${fmtValue(e.value, cat.metric)} ${unit(cat.metric)}` : '<span class="muted">not on this board yet</span>'
+        }
+        return `<li><span>${cat.icon} ${escapeHtml(cat.label)}</span><b>${value}</b></li>`
+      })
+      .join('')
+    return `<article class="tracked__card">
+      <h3>${escapeHtml(c.name)}</h3>
+      <ul>${rows}</ul>
+    </article>`
+  }).join('')
+  return `<h2 class="section-title">Campaigns we track</h2><div class="tracked__grid">${cards}</div>`
+}
+
 function render() {
+  $('tracked').innerHTML = trackedHtml()
   const items = CONFIG.categories.map(positionFor).filter(Boolean)
   if (!items.length) return
 
@@ -418,6 +450,7 @@ function init() {
   unlockOnFirstGesture()
 
   initDonorImport({ onChange: renderActiveTab })
+  initHome({ onChange: renderActiveTab })
   showTab(handleImportHash() ? 'strategy' : location.hash.slice(1))
   recordVisit()
 

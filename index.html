@@ -8,7 +8,7 @@
     <title>Live Tracker · Al-Ummah Mosque Frankfurt</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕌</text></svg>" />
     <link rel="preconnect" href="https://api.launchgood.com" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=7" />
+    <link rel="stylesheet" href="./styles.css?v=8" />
   </head>
   <body>
     <header class="top">
@@ -24,7 +24,8 @@
     </header>
 
     <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
-      <button class="tab" role="tab" data-tab="live" aria-selected="true" type="button">📡 Live</button>
+      <button class="tab" role="tab" data-tab="home" aria-selected="true" type="button">🏠 Home</button>
+      <button class="tab" role="tab" data-tab="live" aria-selected="false" type="button">📡 Live</button>
       <button class="tab" role="tab" data-tab="strategy" aria-selected="false" type="button">🧠 Strategy</button>
       <button class="tab" role="tab" data-tab="log" aria-selected="false" type="button">🔒 Log</button>
       <span class="tabs__spacer"></span>
@@ -35,7 +36,28 @@
 
     <div class="toast" id="toast" role="status" aria-live="assertive" hidden></div>
 
-    <main class="page" id="tab-live">
+    <main class="page" id="tab-home" hidden>
+      <div id="home-root"></div>
+
+      <section class="scard s-wide home-forms" aria-label="Add money">
+        <h2>➕ Add money from other sources</h2>
+        <form id="home-entry-form" class="home-form">
+          <label>Campaign <select id="home-entry-campaign"></select></label>
+          <label>Amount (€) <input id="home-entry-amount" type="number" min="0" step="0.01" required /></label>
+          <label>Date <input id="home-entry-date" type="date" required /></label>
+          <label>Source <input id="home-entry-source" type="text" maxlength="60" placeholder="bank transfer, cash, other platform" /></label>
+          <button class="btn2" type="submit">Add entry</button>
+        </form>
+        <form id="home-paid-form" class="home-form">
+          <label>Campaign <select id="home-paid-campaign"></select></label>
+          <label>Paid outside LaunchGood so far (€) <input id="home-paid-amount" type="number" min="0" step="1" required /></label>
+          <button class="btn2" type="submit">Save paid amount</button>
+        </form>
+        <p class="small muted">Entries stay in this browser. Their totals add to each campaign's amount raised on LaunchGood.</p>
+      </section>
+    </main>
+
+    <main class="page" id="tab-live" hidden>
       <section class="clock" aria-labelledby="clock-title">
         <p class="clock__label" id="clock-title">Time left</p>
         <p class="clock__time" id="countdown">--:--:--</p>
@@ -44,6 +66,8 @@
       </section>
 
       <p class="action" id="action" aria-live="polite">Loading live positions…</p>
+
+      <section class="tracked" id="tracked" aria-label="Campaigns we track"></section>
 
       <a class="btn-donate btn-donate--big" id="donate-main" target="_blank" rel="noopener">
         ❤️ Donate now – help us reach #1
@@ -90,6 +114,6 @@
 
     <footer class="privacy">This site records approximate visitor location (city / country), device and browser type — never IP addresses — for campaign statistics.</footer>
 
-    <script type="module" src="./src/app.js?v=7"></script>
+    <script type="module" src="./src/app.js?v=8"></script>
   </body>
 </html>

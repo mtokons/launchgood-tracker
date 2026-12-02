@@ -44,6 +44,13 @@ function report(msg, tone) {
   el.className = `small banner--${tone}`
 }
 
+/** Shared donor store, read and written by the Home tab. */
+export const getStore = () => store
+export function saveStore(next) {
+  store = next
+  persist()
+}
+export { load as loadStore }
 /* ---------------- bookmarklet ---------------- */
 
 /**
@@ -52,7 +59,8 @@ function report(msg, tone) {
  * only donation ID, location, currency, amount and time (never names), and
  * opens the tracker with the data in the URL hash, which is never sent to a server.
  */
-function collector(trackerUrl) {
+async function collector(trackerUrl) {
+  const win = window.open('', 'lgtracker')
   try {
     if (!/(^|\.)launchgood\.com$/.test(location.hostname)) throw new Error('Open a LaunchGood campaign page first, then click this bookmark.')
     let t = ''
@@ -78,16 +86,28 @@ function collector(trackerUrl) {
     const donors = JSON.parse(t.slice(a, e + 1)).map((r) => [r.DonationID, r.Location, r.CurrencyCode, r.Amount, r.Date])
     const id = (t.match(/"campaignId":(\d+)/) || [])[1]
     if (!id) throw new Error('Campaign ID not found on this page.')
-    const payload = { v: 1, c: Number(id), n: document.title.split(' | ')[0], s: Number(t.slice(i).match(/"count":(\d+)/)[1]), d: donors }
+    const flat = document.body.innerText.replace(/\s+/g, ' ')
+    const raisedMatch = flat.match(/\$([\d,]+(?:\.\d+)?)\s*raised of/)
+    const raised = raisedMatch ? Number(raisedMatch[1].replace(/,/g, '')) : null
+    let rate = null
+    try {
+      const rr = await fetch('/project/data/exchange-rate/USD/EUR')
+      rate = (await rr.json()).result.rate
+    } catch (_) {
+      rate = null
+    }
+    const payload = { v: 2, c: Number(id), n: document.title.split(' | ')[0], s: Number(t.slice(i).match(/"count":(\d+)/)[1]), r: raised, x: rate, d: donors }
     let bin = ''
     for (const b of new TextEncoder().encode(JSON.stringify(payload))) bin += String.fromCharCode(b)
     const b64 = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-    window.open(trackerUrl + '#import=' + b64, 'lgtracker')
+    const url = trackerUrl + '#import=' + b64
+    if (win) win.location.href = url
+    else window.open(url, 'lgtracker')
   } catch (err) {
+    if (win) win.close()
     alert('Collect donors: ' + err.message)
   }
 }
-
 const bookmarkletHref = () =>
   `javascript:(${collector.toString()})(${JSON.stringify(location.origin + location.pathname + location.search)});void 0`
 
