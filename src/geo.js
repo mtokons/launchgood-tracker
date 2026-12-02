@@ -474,3 +474,60 @@ export function storeDonations(store) {
   }
   return out
 }
+
+/* ---------------- currency and traffic comparison ---------------- */
+
+const HOURS = 24
+const TOP_CURRENCIES = 4
+
+/**
+ * Compares campaigns in the store by donor currency and by donation traffic.
+ * - currency: each campaign's share of donations per currency (top few + "Other")
+ * - traffic: donations per hour over the last 24 hours (index 23 = the latest hour)
+ * - edge: for each currency, your share minus the strongest rival's share
+ * Rivals are sorted by donor count and limited to `maxRivals`.
+ */
+export function compareCampaigns({ store, myId, now = Date.now(), maxRivals = 5 }) {
+  const campaigns = Object.entries(store?.campaigns ?? {}).map(([id, c]) => {
+    const rows = Object.values(c.donations ?? {})
+    const currency = new Map()
+    const traffic = Array(HOURS).fill(0)
+    for (const d of rows) {
+      const ccy = d.currency || 'Unknown'
+      currency.set(ccy, (currency.get(ccy) ?? 0) + 1)
+      const hoursAgo = Math.floor((now - d.ts) / 3_600_000)
+      if (hoursAgo >= 0 && hoursAgo < HOURS) traffic[HOURS - 1 - hoursAgo] += 1
+    }
+    return { id: Number(id), total: rows.length, currency, traffic }
+  })
+  const mine = campaigns.find((c) => c.id === myId) ?? { id: myId, total: 0, currency: new Map(), traffic: Array(HOURS).fill(0) }
+  const rivals = campaigns.filter((c) => c.id !== myId).sort((a, b) => b.total - a.total).slice(0, maxRivals)
+
+  const totals = new Map()
+  for (const c of [mine, ...rivals]) for (const [k, v] of c.currency) totals.set(k, (totals.get(k) ?? 0) + v)
+  const shown = [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, TOP_CURRENCIES).map(([k]) => k)
+
+  const shareRow = (c) => {
+    const out = Object.fromEntries(shown.map((k) => [k, 0]))
+    out.Other = 0
+    for (const [k, v] of c.currency) {
+      const key = shown.includes(k) ? k : 'Other'
+      out[key] += c.total ? v / c.total : 0
+    }
+    return out
+  }
+
+  const edge = shown.map((k) => {
+    const mineShare = mine.total ? (mine.currency.get(k) ?? 0) / mine.total : 0
+    const rivalShares = rivals.filter((r) => r.total).map((r) => (r.currency.get(k) ?? 0) / r.total)
+    const best = rivalShares.length ? Math.max(...rivalShares) : 0
+    return { currency: k, mine: mineShare, bestRival: best, gap: mineShare - best }
+  })
+
+  return {
+    shown,
+    mine: { id: mine.id, total: mine.total, share: shareRow(mine), traffic: mine.traffic },
+    rivals: rivals.map((r) => ({ id: r.id, total: r.total, share: shareRow(r), traffic: r.traffic })),
+    edge,
+  }
+}

@@ -477,3 +477,8 @@ th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: no
 
 /* The hidden attribute must win over component display rules. */
 [hidden] { display: none !important; }
+.cmp { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.cmp-row { display: grid; grid-template-columns: minmax(120px, 1fr) 2.2fr auto; gap: 10px; align-items: center; }
+.cmp-row__name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-stack { display: flex; height: 16px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+.cmp-stack i { display: block; height: 100%; }

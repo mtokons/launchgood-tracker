@@ -1,4 +1,4 @@
-import { analyzeDonors, mergeIntoStore, normalizeCollected, parseDonorCsv, PHASES, pct, phaseAt, placeOf, storeDonations } from './geo.js'
+import { analyzeDonors, compareCampaigns, mergeIntoStore, normalizeCollected, parseDonorCsv, PHASES, pct, phaseAt, placeOf, storeDonations } from './geo.js'
 
 const STORAGE_KEY = 'lgt-donors-v2'
 const LEGACY_KEY = 'lgt-donor-csv'
@@ -120,8 +120,12 @@ export function handleImportHash() {
   const c = store.campaigns[collected.campaign]
   const have = Object.keys(c.donations).length
   report(
+    
+
     `Collected "${collected.title || `Campaign #${collected.campaign}`}": ${added} new of ${collected.donations.length} donors on the page. ` +
-      `Now ${int.format(have)}${c.count ? ` of ${int.format(c.count)}` : ''} supporters stored. Click the bookmark again later to add newer donors.`,
+      
+
+    `Now ${int.format(have)}${c.count ? ` of ${int.format(c.count)}` : ''} supporters stored. Click the bookmark again later to add newer donors.`,
     'ok',
   )
   return true
@@ -202,6 +206,83 @@ function syncPicker(myId, label) {
 
 /* ---------------- rendering ---------------- */
 
+const CCY_COLORS = ['#f2a531', '#3ecf8e', '#5b8def', '#ff6b6b', '#a3a3a3']
+
+/** Stacked currency bars, a you-vs-best-rival table, and 24-hour donation traffic. */
+function comparisonSection(myId, label, now) {
+  const c = compareCampaigns({ store, myId, now })
+  if (!c.mine.total && !c.rivals.length) return ''
+  const keys = [...c.shown, 'Other']
+  const color = (k) => (k === 'Other' ? '#555' : CCY_COLORS[c.shown.indexOf(k) % CCY_COLORS.length])
+  const rowsAll = [c.mine, ...c.rivals]
+  const bars = rowsAll
+    .map((r) => {
+      const segs = keys
+        .filter((k) => r.share[k] > 0)
+        .map((k) => `<i title="${esc(k)} ${pct(r.share[k])}" style="width:${(r.share[k] * 100).toFixed(1)}%;background:${color(k)}"></i>`)
+        .join('')
+      return `<div class="cmp-row">
+        <span class="cmp-row__name">${r.id === myId ? '⭐ ' : ''}${esc(label(r.id))}</span>
+        <span class="cmp-stack">${segs || '<i style="width:0"></i>'}</span>
+        <span class="small muted">${int.format(r.total)}</span>
+      </div>`
+    })
+    .join('')
+
+  const legend = `<div class="legend2">${keys.map((k) => `<span><i class="sw" style="background:${color(k)}"></i>${esc(k)}</span>`).join('')}</div>`
+
+  const edgeRows = c.edge
+    .map((e) => {
+      const cls = e.gap > 0.005 ? 'good' : e.gap < -0.005 ? 'bad' : ''
+      return `<tr><td>${esc(e.currency)}</td><td>${pct(e.mine)}</td><td>${pct(e.bestRival)}</td><td class="${cls}">${e.gap > 0 ? '+' : ''}${Math.round(e.gap * 100)} pts</td></tr>`
+    })
+    .join('')
+
+  const series = [
+    { r: c.mine, color: '#f2a531', width: 3 },
+    ...c.rivals.slice(0, 3).map((r, i) => ({ r, color: ['#ff6b6b', '#5b8def', '#3ecf8e'][i], width: 2, dash: '5 4' })),
+  ]
+  const peak = Math.max(1, ...series.flatMap((s) => s.r.traffic))
+  const W = 420
+  const H = 150
+  const X = (i) => 30 + (i / 23) * (W - 40)
+  const Y = (v) => H - 20 - (v / peak) * (H - 34)
+  const lines = series
+    .map((s) => `<polyline fill="none" stroke="${s.color}" stroke-width="${s.width}"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''} points="${s.r.traffic.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ')}" />`)
+    .join('')
+  const traffic = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Donations per hour over the last 24 hours">
+    <line x1="30" x2="${W - 10}" y1="${H - 20}" y2="${H - 20}" stroke="#444" />
+    <text x="26" y="${Y(peak) + 4}" text-anchor="end" class="tick">${peak}</text>
+    <text x="30" y="${H - 4}" class="tick">24h ago</text>
+    <text x="${W - 10}" y="${H - 4}" text-anchor="end" class="tick">now</text>
+    ${lines}
+  </svg>`
+  const trafficLegend = `<div class="legend2">${series.map((s) => `<span><i class="sw" style="background:${s.color}"></i>${s.r.id === myId ? 'You' : esc(label(s.r.id))} · ${int.format(s.r.traffic.reduce((a, b) => a + b, 0))} in 24 h</span>`).join('')}</div>`
+
+  return `
+    <section class="scard s-wide">
+      <h2>💱 Currency mix: you vs competitors</h2>
+      <p class="muted small">Each bar is one campaign's donations split by currency (what people paid in). Your row first. Top ${c.shown.length} currencies shown.</p>
+      ${legend}
+      <div class="cmp">${bars}</div>
+    </section>
+
+    <section class="scard">
+      <h2>🏁 Where you lead or trail</h2>
+      <div class="tablewrap"><table class="geo">
+        <thead><tr><th>Currency</th><th>You</th><th>Best rival</th><th>Gap</th></tr></thead>
+        <tbody>${edgeRows || '<tr><td colspan="4" class="muted">Collect a rival campaign to compare.</td></tr>'}</tbody>
+      </table></div>
+      <p class="muted small">Gap = your share minus the strongest rival's share in that currency. Green = you lead, red = a rival leads.</p>
+    </section>
+
+    <section class="scard">
+      <h2>📈 Donation traffic (last 24 h)</h2>
+      ${traffic}
+      ${trafficLegend}
+      <p class="muted small">Donations per hour, from the donors you collected. Shows when each campaign gets its gifts.</p>
+    </section>`
+}
 function donorList(id, label) {
   const c = store.campaigns[id]
   if (!c) return ''
@@ -252,6 +333,8 @@ export function renderGeo(root, { myId, nameOf, now = Date.now() }) {
   const rivalName = selected == null ? 'Rivals' : label(selected)
   const a = analyzeDonors({ donations, myId, now, nameOf: label, rivalLabel: rivalName })
   const bar = (shares) =>
+    
+
     `<div class="phasebar">${PHASES.map((p) => `<i class="ph ph--${p}" style="width:${shares[p] * 100}%" title="${LABEL[p]} ${pct(shares[p])}"></i>`).join('')}</div>`
   const legend = `<div class="legend2">${PHASES.map((p) => `<span><i class="sw ph--${p}"></i>${LABEL[p]}</span>`).join('')}</div>`
 
@@ -338,6 +421,8 @@ export function renderGeo(root, { myId, nameOf, now = Date.now() }) {
       <h2>🧭 Strategy from donor locations</h2>
       ${recs}
     </section>
+
+    ${comparisonSection(myId, label, now)}
 
     ${donorList(selected ?? myId, label)}`
 }

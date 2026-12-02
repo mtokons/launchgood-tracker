@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { analyzeDonors, countryFromLocation, countryPhase, mergeIntoStore, normalizeCollected, parseDonorCsv, phaseOf, storeDonations } from '../src/geo.js'
+import { analyzeDonors, compareCampaigns, countryFromLocation, countryPhase, mergeIntoStore, normalizeCollected, parseDonorCsv, phaseOf, storeDonations } from '../src/geo.js'
 
 test('parses donor rows by ISO code or country name and reports bad rows with line numbers', () => {
   const csv = [
@@ -120,4 +120,26 @@ test('bookmarklet payload is validated and kept per campaign without double-coun
   const flat = storeDonations(store)
   assert.equal(flat.length, 4)
   assert.deepEqual([...new Set(flat.map((d) => d.campaign))].sort(), [266124, 467477])
+})
+
+test('compares campaigns by currency share, best-rival gap and 24-hour traffic', () => {
+  const now = Date.UTC(2026, 11, 2, 12, 0)
+  const row = (ccy, hoursAgo) => ({ ts: now - hoursAgo * 3_600_000 - 1000, amount: 1, currency: ccy, code: null })
+  const store = {
+    campaigns: {
+      1: { donations: { a: row('EUR', 0), b: row('EUR', 1), c: row('GBP', 2), d: row('GBP', 30) } },
+      2: { donations: { e: row('GBP', 0), f: row('GBP', 1), g: row('GBP', 2), h: row('USD', 3) } },
+    },
+  }
+  const c = compareCampaigns({ store, myId: 1, now })
+  assert.equal(c.mine.total, 4)
+  assert.equal(c.mine.traffic[23], 1)
+  assert.equal(c.mine.traffic[22], 1)
+  assert.equal(c.mine.traffic.reduce((s, v) => s + v, 0), 3)
+  assert.equal(c.rivals[0].id, 2)
+  assert.equal(c.mine.share.EUR, 0.5)
+  const gbp = c.edge.find((e) => e.currency === 'GBP')
+  assert.equal(gbp.mine, 0.5)
+  assert.equal(gbp.bestRival, 0.75)
+  assert.ok(Math.abs(gbp.gap + 0.25) < 1e-9)
 })
