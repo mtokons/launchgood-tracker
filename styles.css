@@ -433,6 +433,38 @@ th { text-align: left; color: var(--muted); font-size: 0.7rem; text-transform: u
 th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .tag-ret { padding: 1px 6px; border-radius: 999px; background: rgba(62, 207, 142, 0.18); color: var(--good); font-size: 0.68rem; font-weight: 800; }
 
+/* Donor locations (Strategy tab) */
+.ph { background: var(--panel-2); }
+.ph--asleep { background: #5b6bd6; }
+.ph--morning { background: var(--warn); }
+.ph--afternoon { background: var(--accent-2); }
+.ph--evening { background: var(--good); }
+.phasebar { display: flex; height: 12px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+.phasebar i { display: block; height: 100%; }
+.legend2 .sw.ph--asleep, .legend2 .sw.ph--morning, .legend2 .sw.ph--afternoon, .legend2 .sw.ph--evening { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; }
+.phlist { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.phrow { display: grid; grid-template-columns: minmax(120px, 1.2fr) auto 2fr auto; gap: 4px 10px; align-items: center; }
+.phrow__name { font-weight: 700; }
+.phrow .phasebar { grid-column: 1 / -1; order: 5; }
+.geo td.good { color: var(--good); }
+.geo td.bad { color: var(--bad); }
+.opps, .recs { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.rec--good { color: var(--good); }
+.rec--warn { color: var(--warn); }
+.rec--info { color: var(--text); }
+.donor-import { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--panel); }
+.donor-import pre { padding: 8px 10px; border-radius: 8px; background: var(--panel-2); overflow-x: auto; }
+.donor-import textarea { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: 0.82rem ui-monospace, Consolas, monospace; }
+.donor-import__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.donor-import #donor-status { margin: 8px 0 0; }
+.geo-controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--panel); border-left: 4px solid var(--accent); }
+.collector { border-color: var(--accent); cursor: grab; text-decoration: none; }
+.geo-compare { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; color: var(--muted); font-size: 0.82rem; font-weight: 700; }
+.geo-compare select { max-width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; }
+#donor-status { flex-basis: 100%; margin: 0; }
+#donor-status:empty { display: none; }
+
+
 @media (max-width: 720px) {
   .s-grid { grid-template-columns: 1fr; }
   .log__cols { grid-template-columns: 1fr; }

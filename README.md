@@ -33,6 +33,12 @@ A Monte-Carlo model simulates 4,000 possible finishes for you and the top 8 riva
 - **Pace needed** (supporters/hour) versus yours and the rival's, and a countdown to LaunchGood's next Power Hour.
 - **Lead over the best rival** for the last 6 hours (history is kept on this device).
 - A **game plan** with the numbers filled in.
+- **Donor locations & time zones** (below the simulation): for each supporter's country it shows the local clock right now (night, morning, afternoon or evening), the hours until that country's evening, your share versus a rival's share, and the biggest opportunities, which weigh the gap by how good the local time is to ask. Recommendations cover who is asleep now, untapped countries that are awake, the rival who has the most supporters in their evening, and when your own donors usually give.
+- **Per-campaign donor lists** with a **Compare your donors with** picker: choose one rival (or all rivals pooled) to compare country by country, and see that campaign's latest donors with the donor's local time when they gave.
+
+**Collecting donor lists.** LaunchGood has no public donor API, but every campaign page embeds its 20 most recent supporters with location (`City, N/A, Country`), currency, amount and time. Drag **⭐ Collect donors** from the Strategy tab to your bookmarks bar, open your campaign or a rival's on LaunchGood, and click the bookmark. It sends that page's donors to the tracker in the URL `#hash` (never sent to any server) and adds them to that campaign's list, skipping donations already stored. Click it again later to add newer donors; the list grows each time. Names are never collected, only donation ID, country, currency, amount and time. When a donor has no country, the currency is used (GBP → United Kingdom, SEK → Sweden; EUR → "Eurozone", USD → "USD area").
+
+Lists are saved only in this browser (`localStorage`). You can also add a CSV export (`campaign,country,currency,timestamp,amount`) under **📥 Import a donor export instead**.
 
 Pace estimates are blended from the average since the contest started and the live speed measured while the page is open, so they sharpen after about 30 minutes. Percentages are guidance, not guarantees; see "How these numbers are calculated" on the tab.
 
@@ -111,3 +117,10 @@ the public leaderboard, and any other campaign is shown as `Campaign #ID`.
 - "Most supporters" is an estimate until its official competition ID is
   configured. Recurring giving, Creators (this campaign is not entered) and
   Power hours are not tracked.
+- Donor-location analysis only covers the donors you have collected: each
+  bookmark click captures the 20 most recent supporters of that campaign, so
+  shares are a sample of recent giving, not the full donor base (the tracker
+  shows "N of M supporters collected"). Country time zones use each country's
+  main zone (e.g. US = New York), so the local hour is approximate for large
+  countries. If LaunchGood changes its page format, the bookmark reports that
+  no supporter list was found.

@@ -4,6 +4,7 @@ import { analyzePosition, opportunity, prizeLadder, rankEntries } from './standi
 import { History } from './history.js'
 import { createRankWatcher } from './rankwatch.js'
 import { renderStrategy } from './strategy.js'
+import { handleImportHash, initDonorImport, renderGeo } from './geo-panel.js'
 import { isSoundOn, playDown, playUp, setSound, showToast, unlockOnFirstGesture } from './sound.js'
 import { recordVisit, renderLog } from './visitlog.js'
 
@@ -112,6 +113,10 @@ function renderStrategyTab() {
     nameOf: (id) => (id === CONFIG.campaignId ? 'Your campaign' : nameOf(id)),
     avgGift: me && me.count ? me.total / me.count : 0,
     powerHours: POWER_HOURS,
+  })
+  renderGeo($('geo-root'), {
+    myId: CONFIG.campaignId,
+    nameOf: (id) => (id === CONFIG.campaignId ? 'Your campaign' : nameOf(id)),
   })
 }
 
@@ -395,7 +400,7 @@ function init() {
     const btn = e.target.closest('[data-tab]')
     if (btn) location.hash = btn.dataset.tab
   })
-  window.addEventListener('hashchange', () => showTab(location.hash.slice(1)))
+  window.addEventListener('hashchange', () => showTab(handleImportHash() ? 'strategy' : location.hash.slice(1)))
 
   const soundBtn = $('sound')
   const paintSound = () => {
@@ -412,7 +417,8 @@ function init() {
   paintSound()
   unlockOnFirstGesture()
 
-  showTab(location.hash.slice(1))
+  initDonorImport({ onChange: renderActiveTab })
+  showTab(handleImportHash() ? 'strategy' : location.hash.slice(1))
   recordVisit()
 
   tick()

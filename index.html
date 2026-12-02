@@ -8,7 +8,7 @@
     <title>Live Tracker · Al-Ummah Mosque Frankfurt</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕌</text></svg>" />
     <link rel="preconnect" href="https://api.launchgood.com" crossorigin />
-    <link rel="stylesheet" href="./styles.css?v=4" />
+    <link rel="stylesheet" href="./styles.css?v=6" />
   </head>
   <body>
     <header class="top">
@@ -58,12 +58,38 @@
       <p class="note" id="note"></p>
     </main>
 
-    <main class="page" id="tab-strategy" hidden><div id="strategy-root"></div></main>
+    <main class="page" id="tab-strategy" hidden>
+      <div id="strategy-root"></div>
+      <div class="geo-controls">
+        <a id="collector" class="btn2 collector" href="#" title="Drag me to your bookmarks bar">⭐ Collect donors</a>
+        <span class="small muted">Drag to your bookmarks bar, then click it on any LaunchGood campaign page (yours or a rival's) to add its latest donors here.</span>
+        <label class="geo-compare">Compare your donors with
+          <select id="geo-compare" disabled><option value="all">All rivals pooled (0)</option></select>
+        </label>
+        <p id="donor-status" class="small" role="status"></p>
+      </div>
+      <div class="s-grid" id="geo-root"></div>
+      <details class="assumptions donor-import">
+        <summary>📥 Import a donor export instead (CSV, stays on this device)</summary>
+        <p class="small muted">Paste a donor export with one row per donation: <code>campaign,country,currency,timestamp,amount</code>. Example:</p>
+        <pre class="small">campaign,country,currency,timestamp,amount
+467477,DE,EUR,2026-12-01T19:05:00Z,50
+266124,,GBP,2026-12-01T20:10:00Z,25</pre>
+        <p class="small muted">Campaign = LaunchGood campaign ID (yours and your rivals'). Country (ISO code or name) and currency (3-letter code, as shown next to each supporter on LaunchGood) — give at least one; country is used when present. Timestamp = ISO date-time. Amount is optional. Only these columns are read; names and emails are ignored.</p>
+        <textarea id="donor-csv" rows="8" spellcheck="false" aria-label="Donor export CSV"></textarea>
+        <div class="donor-import__actions">
+          <input type="file" id="donor-file" accept=".csv,text/csv" aria-label="Load a CSV file" />
+          <button class="btn2" id="donor-save" type="button">Add to donor lists</button>
+          <button class="btn2" id="donor-clear" type="button">Delete all donor lists</button>
+        </div>
+      </details>
+    </main>
+
 
     <main class="page" id="tab-log" hidden><div id="log-root"></div></main>
 
     <footer class="privacy">This site records approximate visitor location (city / country), device and browser type — never IP addresses — for campaign statistics.</footer>
 
-    <script type="module" src="./src/app.js?v=4"></script>
+    <script type="module" src="./src/app.js?v=6"></script>
   </body>
 </html>
